@@ -4,3 +4,15 @@ build/
 bluechips.json
 testing.py
 Untitled-1.ipynb
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Local tooling
+.codegraph/
+.atl/
+.zed/
+openspec/

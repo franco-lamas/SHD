@@ -13,32 +13,39 @@ Simple Homebroker Data API (SHDA) es una API para conectar cualquier script de p
 ## Datos de mercados
 | Plazo |Parametro|
 | ------------ | :------------: |
-| 48hs |"48hs"|
 | 24hs |"24hs"|
 | CI |"spot"|
 
+BYMA removió el plazo histórico de contado normal. Use `"24hs"` o `"spot"`.
+
 ### Cotizaciones de Bonos
 
-    hb.get_bonds("48hs")
+    hb.get_bonds("24hs")
 
 ### Cotizaciones de Letras
 
-    hb.get_short_term_bonds("48hs")
+    hb.get_short_term_bonds("24hs")
 
 ### Cotizaciones de Bonos Coporativos
-    hb.get_corporate_bonds("48hs")
+    hb.get_corporate_bonds("24hs")
 
 ### Cotizaciones del Panel MERVAL
 
-    hb.get_bluechips("48hs")
+    hb.get_bluechips("24hs")
 
 ### Cotizaciones del Panel General
 
-    hb.get_galpones("48hs")
+    hb.get_galpones("24hs")
 
 ### Cotizaciones de CEDEAR
 
-    hb.get_cedears("48hs")
+    hb.get_cedear("24hs")
+
+### Profundidad de mercado
+
+Las cotizaciones de panel mantienen su salida tradicional por defecto. Para agregar las columnas `bid_depth` y `ask_depth`, use `include_depth=True`:
+
+    hb.get_bluechips("24hs", include_depth=True)
 
 ### Cotizaciones de los índices 
 

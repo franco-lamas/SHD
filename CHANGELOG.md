@@ -2,6 +2,10 @@
 
 ## Changelog
 
+### v0.0.4-rc5
+- Added optional GetByPanel order book depth columns with `include_depth=True`.
+- Breaking: removed deprecated BYMA `48hs` settlement from panel APIs; use `spot` or `24hs` instead.
+
 ### v0.0.4-rc3
 - Minor fixes in Portfolio by date.
 

@@ -4,6 +4,8 @@ When this code was created only God and I knew how it works, now only God knows.
 GoodLuck and may the force be with you.
 """
 from os import path
+import copy
+import math
 import re
 import json
 import datetime
@@ -19,8 +21,7 @@ from .common import brokers, BrokerNotSupportedException,convert_to_numeric_colu
 class SHDA:
     __settlements_int_map = {
         '1': 'spot',
-        '2': '24hs',
-        '3': '48hs'}
+        '2': '24hs'}
 
     __personal_portfolio_index = ['symbol', 'settlement']
     __personal_portfolio_columns = ['symbol', 'settlement', 'bid_size', 'bid', 'ask', 'ask_size', 'last', 'change', 'open', 'high', 'low', 'previous_close', 'turnover', 'volume', 'operations', 'datetime', 'expiration', 'strike', 'kind', 'underlying_asset', 'close']
@@ -44,7 +45,7 @@ class SHDA:
             'letes':'short_term_government_bonds',
             'obligaciones':'corporate_bonds'}
 
-    __settlements_map = {'':0,'spot': 1,'24hs': 2,'48hs': 3}
+    __settlements_map = {'':0,'spot': 1,'24hs': 2}
     __securities_columns = ['symbol', 'settlement', 'bid_size', 'bid', 'ask', 'ask_size', 'last', 'change', 'open', 'high', 'low', 'previous_close', 'turnover', 'volume', 'operations', 'datetime', 'group']
     __filter_columns = ['Symbol', 'Term', 'BuyQuantity', 'BuyPrice', 'SellPrice', 'SellQuantity', 'LastPrice', 'VariationRate', 'StartPrice', 'MaxPrice', 'MinPrice', 'PreviousClose', 'TotalAmountTraded', 'TotalQuantityTraded', 'Trades', 'TradeDate', 'Panel']
     __numeric_columns = ['last', 'open', 'high', 'low', 'volume', 'turnover', 'operations', 'change', 'bid_size', 'bid', 'ask_size', 'ask', 'previous_close']
@@ -128,7 +129,7 @@ class SHDA:
         self.get_portfolio= Portfolio(host=self.__host,session=self.__s,headers=headers)
         
 
-    def get_bluechips(self,settlement):
+    def get_bluechips(self,settlement, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -150,24 +151,26 @@ class SHDA:
             "X-Requested-With" : "XMLHttpRequest"
         }
 
-        data = '{"panel":"accionesLideres","term":"'+str(self.__settlements_map[settlement])+'"}'
+        term = self.__validate_settlement(settlement, 'get_bluechips')
+        data = '{"panel":"accionesLideres","term":"'+str(term)+'"}'
         response = self.__s.post(url = f"https://{self.__host}/Prices/GetByPanel", headers=headers, data = data)
         status = response.status_code
         if status != 200:
             print("GetByPanel", status)  
             exit()
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
-        df = pd.DataFrame(data['Result']['Stocks']) if data['Result'] and data['Result']['Stocks'] else pd.DataFrame()
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
         df.TradeDate = pd.to_datetime(df.TradeDate, format='%Y%m%d', errors='coerce') + pd.to_timedelta(df.Hour, errors='coerce')
         df = df[self.__filter_columns].copy()
         df.columns = self.__securities_columns
         df = convert_to_numeric_columns(df, self.__numeric_columns)
         df.group = df.group.apply(lambda x: self.__boards[x] if x in self.__boards else self.__boards[0])
         df.settlement=settlement 
+        df = self.__append_depth(df, raw_rows, 'get_bluechips', include_depth)
         return df
 
-    def get_galpones(self,settlement):
+    def get_galpones(self,settlement, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -189,24 +192,26 @@ class SHDA:
             "X-Requested-With" : "XMLHttpRequest"
         }
 
-        data = '{"panel":"panelGeneral","term":"'+str(self.__settlements_map[settlement])+'"}'
+        term = self.__validate_settlement(settlement, 'get_galpones')
+        data = '{"panel":"panelGeneral","term":"'+str(term)+'"}'
         response = self.__s.post(url = f"https://{self.__host}/Prices/GetByPanel", headers=headers, data = data)
         status = response.status_code
         if status != 200:
             print("GetByPanel", status)  
             exit()
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
-        df = pd.DataFrame(data['Result']['Stocks']) if data['Result'] and data['Result']['Stocks'] else pd.DataFrame()
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
         df.TradeDate = pd.to_datetime(df.TradeDate, format='%Y%m%d', errors='coerce') + pd.to_timedelta(df.Hour, errors='coerce')
         df = df[self.__filter_columns].copy()
         df.columns = self.__securities_columns
         df = convert_to_numeric_columns(df, self.__numeric_columns)
         df.group = df.group.apply(lambda x: self.__boards[x] if x in self.__boards else self.__boards[0])
         df.settlement=settlement 
+        df = self.__append_depth(df, raw_rows, 'get_galpones', include_depth)
         return df
 
-    def get_cedear(self,settlement):
+    def get_cedear(self,settlement, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -228,24 +233,26 @@ class SHDA:
             "X-Requested-With" : "XMLHttpRequest"
         }
 
-        data = '{"panel":"cedears","term":"'+str(self.__settlements_map[settlement])+'"}'
+        term = self.__validate_settlement(settlement, 'get_cedear')
+        data = '{"panel":"cedears","term":"'+str(term)+'"}'
         response = self.__s.post(url = f"https://{self.__host}/Prices/GetByPanel", headers=headers, data = data)
         status = response.status_code
         if status != 200:
             print("GetByPanel", status)  
             exit()
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
-        df = pd.DataFrame(data['Result']['Stocks']) if data['Result'] and data['Result']['Stocks'] else pd.DataFrame()
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
         df.TradeDate = pd.to_datetime(df.TradeDate, format='%Y%m%d', errors='coerce') + pd.to_timedelta(df.Hour, errors='coerce')
         df = df[self.__filter_columns].copy()
         df.columns = self.__securities_columns
         df = convert_to_numeric_columns(df, self.__numeric_columns)
         df.group = df.group.apply(lambda x: self.__boards[x] if x in self.__boards else self.__boards[0])
         df.settlement=settlement 
+        df = self.__append_depth(df, raw_rows, 'get_cedear', include_depth)
         return df
 
-    def get_bonds(self,settlement):
+    def get_bonds(self,settlement, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -267,24 +274,26 @@ class SHDA:
             "X-Requested-With" : "XMLHttpRequest"
         }
 
-        data = '{"panel":"rentaFija","term":"'+str(self.__settlements_map[settlement])+'"}'
+        term = self.__validate_settlement(settlement, 'get_bonds')
+        data = '{"panel":"rentaFija","term":"'+str(term)+'"}'
         response = self.__s.post(url = f"https://{self.__host}/Prices/GetByPanel", headers=headers, data = data)
         status = response.status_code
         if status != 200:
             print("GetByPanel", status)  
             exit()
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
-        df = pd.DataFrame(data['Result']['Stocks']) if data['Result'] and data['Result']['Stocks'] else pd.DataFrame()
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
         df.TradeDate = pd.to_datetime(df.TradeDate, format='%Y%m%d', errors='coerce') + pd.to_timedelta(df.Hour, errors='coerce')
         df = df[self.__filter_columns].copy()
         df.columns = self.__securities_columns
         df = convert_to_numeric_columns(df, self.__numeric_columns)
         df.group = df.group.apply(lambda x: self.__boards[x] if x in self.__boards else self.__boards[0])
         df.settlement=settlement 
+        df = self.__append_depth(df, raw_rows, 'get_bonds', include_depth)
         return df
 
-    def get_short_term_bonds(self,settlement):
+    def get_short_term_bonds(self,settlement, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -306,24 +315,26 @@ class SHDA:
             "X-Requested-With" : "XMLHttpRequest"
         }
 
-        data = '{"panel":"letes","term":"'+str(self.__settlements_map[settlement])+'"}'
+        term = self.__validate_settlement(settlement, 'get_short_term_bonds')
+        data = '{"panel":"letes","term":"'+str(term)+'"}'
         response = self.__s.post(url = f"https://{self.__host}/Prices/GetByPanel", headers=headers, data = data)
         status = response.status_code
         if status != 200:
             print("GetByPanel", status)  
             exit()
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
-        df = pd.DataFrame(data['Result']['Stocks']) if data['Result'] and data['Result']['Stocks'] else pd.DataFrame()
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
         df.TradeDate = pd.to_datetime(df.TradeDate, format='%Y%m%d', errors='coerce') + pd.to_timedelta(df.Hour, errors='coerce')
         df = df[self.__filter_columns].copy()
         df.columns = self.__securities_columns
         df = convert_to_numeric_columns(df, self.__numeric_columns)
         df.group = df.group.apply(lambda x: self.__boards[x] if x in self.__boards else self.__boards[0])
         df.settlement=settlement 
+        df = self.__append_depth(df, raw_rows, 'get_short_term_bonds', include_depth)
         return df
 
-    def get_corporate_bonds(self,settlement):
+    def get_corporate_bonds(self,settlement, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -345,21 +356,23 @@ class SHDA:
             "X-Requested-With" : "XMLHttpRequest"
         }
 
-        data = '{"panel":"obligaciones","term":"'+str(self.__settlements_map[settlement])+'"}'
+        term = self.__validate_settlement(settlement, 'get_corporate_bonds')
+        data = '{"panel":"obligaciones","term":"'+str(term)+'"}'
         response = self.__s.post(url = f"https://{self.__host}/Prices/GetByPanel", headers=headers, data = data)
         status = response.status_code
         if status != 200:
             print("GetByPanel", status)  
             exit()
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
-        df = pd.DataFrame(data['Result']['Stocks']) if data['Result'] and data['Result']['Stocks'] else pd.DataFrame()
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
         df.TradeDate = pd.to_datetime(df.TradeDate, format='%Y%m%d', errors='coerce') + pd.to_timedelta(df.Hour, errors='coerce')
         df = df[self.__filter_columns].copy()
         df.columns = self.__securities_columns
         df = convert_to_numeric_columns(df, self.__numeric_columns)
         df.group = df.group.apply(lambda x: self.__boards[x] if x in self.__boards else self.__boards[0])
         df.settlement=settlement 
+        df = self.__append_depth(df, raw_rows, 'get_corporate_bonds', include_depth)
         return df
 
     def account(self,comitente):
@@ -390,7 +403,7 @@ class SHDA:
                 df2=pd.concat([df2, pd.DataFrame(df.at[i,"Subtotal"])])
         return df2
 
-    def get_options(self):
+    def get_options(self, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -425,9 +438,8 @@ class SHDA:
             exit()
 
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
-        df = pd.DataFrame(data['Result']['Stocks']) if data['Result'] and data['Result']['Stocks'] else pd.DataFrame()
-        df.TradeDate = pd.to_datetime(df.TradeDate, format='%Y%m%d', errors='coerce') + pd.to_timedelta(df.Hour, errors='coerce')
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
 
         if not df.empty:
             df.TradeDate = pd.to_datetime(df.TradeDate, format='%Y%m%d', errors='coerce') + pd.to_timedelta(df.Hour, errors='coerce')
@@ -436,16 +448,18 @@ class SHDA:
 
             df = df[_filter_columns].copy()
             df.columns = _options_columns
+            df = self.__append_depth(df, raw_rows, 'get_options', include_depth)
 
             df = convert_to_numeric_columns(df, _numeric_columns)
             df = df[df.strike > 0].copy() # Remove non options rows
 
         else:
             df = pd.DataFrame(columns=_options_columns).set_index(['symbol'])
+            df = self.__append_depth(df, raw_rows, 'get_options', include_depth)
 
         return df
 
-    def get_MERVAL(self):
+    def get_MERVAL(self, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -475,10 +489,12 @@ class SHDA:
             exit()
 
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
         df = df[self.__filter_columns_sp].copy()
         df.columns = self.__sp_columns
         df = convert_to_numeric_columns(df, self.__numeric_columns_sp)
+        df = self.__append_depth(df, raw_rows, 'get_MERVAL', include_depth)
         return df
 
     def get_personal_portfolio(self):
@@ -534,7 +550,7 @@ class SHDA:
         df = convert_to_numeric_columns(df, numeric_columns)
         return df
     
-    def get_repos(self):
+    def get_repos(self, include_depth=False):
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()
@@ -562,7 +578,8 @@ class SHDA:
 
 
         data = response.json()
-        df = pd.DataFrame(data['Result']['Stocks'])
+        raw_rows = self.__get_panel_rows(data)
+        df = pd.DataFrame(raw_rows)
 
         if status != 200:
             print("GetByPanel", status)  
@@ -578,9 +595,11 @@ class SHDA:
             df.columns = self.__repos_columns
 
             df = convert_to_numeric_columns(df, numeric_columns)
+            df = self.__append_depth(df, raw_rows, 'get_repos', include_depth)
             df = df.set_index(self.__repos_index)
         else:
             df = self.__empty_repos.copy()
+            df = self.__append_depth(df, raw_rows, 'get_repos', include_depth)
 
         return df
     
@@ -633,4 +652,76 @@ class SHDA:
 
         return broker_data[0]
 
+    def __validate_settlement(self, settlement, method_name):
+        if settlement == '48hs':
+            raise ValueError("BYMA removed/deprecated settlement '48hs' for {}. Use 'spot' or '24hs'.".format(method_name))
+        if settlement not in self.__settlements_map:
+            raise ValueError("Unsupported settlement '{}' for {}. Use 'spot' or '24hs'.".format(settlement, method_name))
+        return self.__settlements_map[settlement]
 
+    def __get_panel_rows(self, payload):
+        result = payload.get('Result') if isinstance(payload, dict) else None
+        rows = result.get('Stocks') if isinstance(result, dict) else None
+        return rows if isinstance(rows, list) else []
+
+    def __extract_depth_side(self, row, side):
+        if not isinstance(row, dict):
+            return []
+        stock_depth = row.get('StockDepthBox')
+        if not isinstance(stock_depth, dict):
+            return []
+        price_depth = stock_depth.get('PriceDepthBox')
+        if not isinstance(price_depth, dict):
+            return []
+        depth = price_depth.get(side)
+        if not isinstance(depth, list):
+            return []
+        price_key = 'BuyPrice' if side == 'BuySide' else 'SellPrice'
+        quantity_key = 'BuyQuantity' if side == 'BuySide' else 'SellQuantity'
+        normalized_depth = []
+        for level in depth:
+            if not isinstance(level, dict):
+                continue
+            price = self.__parse_argentine_number(level.get(price_key))
+            quantity = self.__parse_argentine_number(level.get(quantity_key))
+            orders = self.__parse_argentine_number(level.get('NumberOfOrders'))
+            if price is None or quantity is None or orders is None:
+                continue
+            normalized_depth.append({
+                'price': price,
+                'quantity': quantity,
+                'orders': orders,
+            })
+        return normalized_depth
+
+    def __parse_argentine_number(self, value):
+        if value is None:
+            return None
+        try:
+            if pd.isna(value):
+                return None
+        except (TypeError, ValueError):
+            pass
+        if isinstance(value, str):
+            value = value.replace('.', '').replace(',', '.')
+        parsed = pd.to_numeric(value, errors='coerce')
+        try:
+            parsed_float = float(parsed)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(parsed_float):
+            return None
+        if parsed_float.is_integer():
+            return int(parsed_float)
+        return float(parsed_float)
+
+    def __append_depth(self, df, raw_rows, method_name, include_depth):
+        if not include_depth:
+            return df
+        if len(df) != len(raw_rows):
+            raise ValueError('Depth is unsupported for {}: unsafe row alignment'.format(method_name))
+        df = df.copy()
+        index = df.index
+        df['bid_depth'] = pd.Series([self.__extract_depth_side(row, 'BuySide') for row in raw_rows], index=index, dtype=object)
+        df['ask_depth'] = pd.Series([self.__extract_depth_side(row, 'SellSide') for row in raw_rows], index=index, dtype=object)
+        return df

@@ -19,11 +19,19 @@
 # limitations under the License.
 #
 from setuptools import setup, find_packages
-from SHDA import __version__
 import io
 from os import path
 
 here = path.abspath(path.dirname(__file__))
+
+
+def read_version():
+    version_file = path.join(here, 'SHDA', '__init__.py')
+    with io.open(version_file, encoding='utf-8') as f:
+        for line in f:
+            if line.startswith('__version__'):
+                return line.split('=', 1)[1].strip().strip('"\'')
+    raise RuntimeError('Unable to find package version')
 
 # Get the long description from the README file
 with io.open(path.join(here, 'README.md'), encoding='utf-8') as f:
@@ -31,7 +39,7 @@ with io.open(path.join(here, 'README.md'), encoding='utf-8') as f:
 
 setup(
     name='SHDA',
-    version=__version__,
+    version=read_version(),
     description='Home Broker API - Market data downloader',
     long_description=long_description,
     long_description_content_type="text/markdown",
