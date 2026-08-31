@@ -2,6 +2,11 @@
 
 ## Changelog
 
+### v0.0.4
+- Added optional order book depth with `include_depth=True`.
+- Added automatic PyPI publishing on GitHub release.
+- Breaking: removed deprecated BYMA `48hs` settlement from panel APIs; use `spot` or `24hs` instead.
+
 ### v0.0.4-rc5
 - Added optional GetByPanel order book depth columns with `include_depth=True`.
 - Breaking: removed deprecated BYMA `48hs` settlement from panel APIs; use `spot` or `24hs` instead.

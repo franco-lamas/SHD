@@ -15,11 +15,11 @@ def test_veta_host_has_expected_host_only_value():
     assert not veta['page'].endswith('/')
 
 
-def test_version_and_changelog_document_release_candidate():
+def test_version_and_changelog_document_release():
     changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
 
-    assert __version__ == '0.0.4-rc5'
-    assert 'v0.0.4-rc5' in changelog
+    assert __version__ == '0.0.4'
+    assert 'v0.0.4' in changelog
     assert 'depth' in changelog.lower()
     assert '48hs' in changelog
 

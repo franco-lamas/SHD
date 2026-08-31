@@ -11,7 +11,7 @@
 # limitations under the License.
 #
 
-__version__ = '0.0.4-rc5'
+__version__ = '0.0.4'
 __author__ = 'Franco Lamas, Marcelo Colom, St1tch'
 
 from .SHDA import *
