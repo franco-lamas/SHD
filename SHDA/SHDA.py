@@ -9,6 +9,7 @@ import math
 import re
 import json
 import datetime
+import warnings
 import requests
 import numpy as np
 import pandas as pd
@@ -376,6 +377,7 @@ class SHDA:
         return df
 
     def account(self,comitente):
+        warnings.warn('account() is deprecated; use get_portfolio.online(comitente)', DeprecationWarning, stacklevel=2)
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()

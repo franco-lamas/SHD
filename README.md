@@ -60,10 +60,30 @@ Esta opcion no necesita parametros.
 
     hb.get_personal_portfolio()
 
-### Tenencias
-De momento no obtiene el numero de cuenta de manera automatica por lo que hay que pasarlo como parametro.
+### Tenencias online
 
-    hb.account(nro comitente)    
+Con una sesión autenticada de Home Broker TM, consultá las tenencias indicando
+el comitente explícitamente; no se descubre automáticamente. El resultado reúne
+DataFrames separados para posiciones, totales y vencimientos, sin repetir los
+totales por posición:
+
+```python
+from SHDA.portfolio import OnlinePortfolioFrames
+
+online = hb.get_portfolio.online(comitente)
+assert isinstance(online, OnlinePortfolioFrames)
+print(online.positions)
+print(online.totals)
+print(online.maturities)
+
+# Cada sección se exporta por separado, si se necesita.
+online.positions.to_csv("positions.csv", index=False)
+online.totals.to_csv("totals.csv", index=False)
+online.maturities.to_csv("maturities.csv", index=False)
+```
+
+`hb.account(comitente)` conserva su salida anterior, pero está deprecado y
+emite `DeprecationWarning`; usá la consulta online para el resultado nuevo.
 
 
 ## Brokers Soportados

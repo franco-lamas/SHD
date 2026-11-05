@@ -15,4 +15,5 @@ build/
 .codegraph/
 .atl/
 .zed/
-openspec/
+/openspec/
+/odd/
