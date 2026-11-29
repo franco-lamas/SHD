@@ -82,8 +82,27 @@ online.totals.to_csv("totals.csv", index=False)
 online.maturities.to_csv("maturities.csv", index=False)
 ```
 
-`hb.account(comitente)` conserva su salida anterior, pero está deprecado y
-emite `DeprecationWarning`; usá la consulta online para el resultado nuevo.
+`hb.account(comitente)` conserva su salida anterior, pero está deprecado, no recibirá nuevas actualizaciones y será eliminado en una versión futura. Emite `DeprecationWarning`; para el nuevo resultado, usá `hb.get_portfolio.online(comitente)`.
+
+### Tenencias resumidas
+
+La consulta Resumido usa datos autenticados de Home Broker TM y requiere el
+comitente explícito. Su contrato es distinto del de Online: devuelve posiciones
+y agregados de cartera, moneda y resumen de especies en dos DataFrames.
+
+```python
+from SHDA.portfolio import SummaryPortfolioFrames
+
+resumido = hb.get_portfolio.resumido(comitente)
+assert isinstance(resumido, SummaryPortfolioFrames)
+print(resumido.positions)
+print(resumido.currency_groups)
+```
+
+`currency_groups` conserva una fila de cartera, seguida por cada moneda y sus
+resúmenes de especies. `positions` conserva la moneda y la etiqueta de resumen
+correspondientes a cada posición. Los porcentajes conservan la unidad informada
+por TM; no se asume equivalencia con Online ni con datos públicos de BYMA.
 
 
 ## Brokers Soportados

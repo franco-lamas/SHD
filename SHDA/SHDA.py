@@ -377,7 +377,11 @@ class SHDA:
         return df
 
     def account(self,comitente):
-        warnings.warn('account() is deprecated; use get_portfolio.online(comitente)', DeprecationWarning, stacklevel=2)
+        warnings.warn(
+            'account() is deprecated and will not receive further updates; it will be removed in a future version. Use get_portfolio.online(comitente).',
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if not self.__is_user_logged_in:
             print('You must be logged first')
             exit()

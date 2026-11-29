@@ -12,6 +12,12 @@ class OnlinePortfolioFrames:
     maturities: pd.DataFrame
 
 
+@dataclass(frozen=True)
+class SummaryPortfolioFrames:
+    positions: pd.DataFrame
+    currency_groups: pd.DataFrame
+
+
 _POSITION_FIELDS = {
     'category': None, 'symbol': 'TICK', 'description': 'AMPL', 'status': 'DETA',
     'quantity': 'CANT', 'price': 'PCIO', 'amount': 'IMPO', 'portfolio_share': 'CAN2',
@@ -19,6 +25,16 @@ _POSITION_FIELDS = {
 }
 _TOTAL_FIELDS = {'level': None, 'label': None, 'quantity': 'CANT', 'exchange_rate': 'TCAM', 'amount': 'IMPO'}
 _MATURITY_FIELDS = {'category': None, 'symbol': None, 'maturity': 'DETA', 'balance': 'IMPO', 'guarantee': 'GTIA'}
+_SUMMARY_POSITION_FIELDS = {
+    'currency': None, 'summary_label': None, 'symbol': 'TICK', 'description': 'AMPL',
+    'quantity': 'CANT', 'price': 'PCIO', 'amount': 'IMPO', 'cost': 'CAN0',
+    'variation': 'CAN3', 'result': 'GTOS', 'previous_price': 'CAN2',
+    'daily_variation': 'GTIA', 'daily_result': 'AVEN',
+}
+_SUMMARY_GROUP_FIELDS = {
+    'level': None, 'currency': None, 'summary_label': None, 'quantity': None,
+    'price': None, 'amount': None, 'result': None, 'daily_result': None,
+}
 _SHAPE_ERROR = 'Invalid online portfolio response'
 
 
@@ -78,6 +94,33 @@ def _parse_online(result):
     )
 
 
+def _parse_resumido(result):
+    result = _object(result)
+    assets = _items(result.get('Activos'))
+    positions = []
+    groups = [{'level': 'portfolio', 'amount': result.get('TotalPosicion')}]
+    for asset in assets:
+        currency = asset.get('Moneda')
+        groups.append({'level': 'currency', 'currency': currency,
+                       'amount': asset.get('Subtotal'), 'result': asset.get('Resultado'),
+                       'daily_result': asset.get('ResultadoDia')})
+        for species in _items(asset.get('Especies'), optional=True):
+            label = species.get('DETA')
+            groups.append({'level': 'species_summary', 'currency': currency,
+                           'summary_label': label, 'quantity': species.get('CANT'),
+                           'price': species.get('PCIO'), 'amount': species.get('IMPO')})
+            for detail in _items(species.get('Detalle'), optional=True):
+                position = {name: detail.get(source) for name, source in _SUMMARY_POSITION_FIELDS.items() if source}
+                position.update(currency=currency, summary_label=label)
+                positions.append(position)
+    return SummaryPortfolioFrames(
+        positions=_frame(positions, _SUMMARY_POSITION_FIELDS,
+                         {'currency', 'summary_label', 'symbol', 'description'}),
+        currency_groups=_frame(groups, _SUMMARY_GROUP_FIELDS,
+                               {'level', 'currency', 'summary_label'}),
+    )
+
+
 class Portfolio:
     """
     Clase Portfolio que interactúa con una API para obtener y procesar información de activos de un comitente
@@ -121,6 +164,26 @@ class Portfolio:
         if not isinstance(envelope, dict) or envelope.get('Success') is not True:
             raise ValueError(_SHAPE_ERROR)
         return _parse_online(envelope.get('Result'))
+
+    def resumido(self, comitente):
+        """Return authenticated TM Resumido positions and aggregate groups."""
+        if comitente is None or not str(comitente).strip():
+            raise ValueError('comitente is required')
+        payload = {
+            'comitente': str(comitente), 'consolida': '0', 'proceso': '38',
+            'fechaDesde': None, 'fechaHasta': None, 'tipo': None,
+            'especie': None, 'comitenteMana': None,
+        }
+        response = self.__s.post(f'https://{self.__host}/Consultas/GetConsulta', json=payload)
+        if response.status_code != 200:
+            raise ValueError(f'Error al realizar la solicitud: {response.status_code}')
+        try:
+            envelope = response.json()
+        except ValueError:
+            raise ValueError(_SHAPE_ERROR) from None
+        if not isinstance(envelope, dict) or envelope.get('Success') is not True:
+            raise ValueError(_SHAPE_ERROR)
+        return _parse_resumido(envelope.get('Result'))
 
     def by_date(self, comitente, date, moneda):
         """

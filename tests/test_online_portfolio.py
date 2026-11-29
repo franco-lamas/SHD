@@ -8,6 +8,17 @@ from SHDA.SHDA import SHDA
 from SHDA.portfolio import OnlinePortfolioFrames, Portfolio
 
 
+RESUMIDO_POSITION_COLUMNS = [
+    'currency', 'summary_label', 'symbol', 'description', 'quantity', 'price',
+    'amount', 'cost', 'variation', 'result', 'previous_price',
+    'daily_variation', 'daily_result',
+]
+RESUMIDO_GROUP_COLUMNS = [
+    'level', 'currency', 'summary_label', 'quantity', 'price', 'amount',
+    'result', 'daily_result',
+]
+
+
 class FakeResponse:
     def __init__(self, payload, status=200):
         self.payload = payload
@@ -136,6 +147,120 @@ def test_http_error_is_status_only():
     client, _ = client_for(payload(), status=503)
     with pytest.raises(ValueError, match='^Error al realizar la solicitud: 503$'):
         client.get_portfolio.online('synthetic')
+
+
+def resumido_payload():
+    return {'Success': True, 'Error': {'Descripcion': 'ignored'}, 'Result': {
+        'Activos': [
+            {'Moneda': 'ARS', 'Resultado': '14,5', 'ResultadoDia': '-15,5',
+             'Subtotal': '16,5', 'Especies': [
+                 {'DETA': 'summary A', 'CANT': '1', 'PCIO': '2', 'IMPO': '3',
+                  'Detalle': [
+                      {'TICK': 'AAA', 'AMPL': 'synthetic A', 'CANT': '1.234,5',
+                       'PCIO': '2,5', 'IMPO': '3,5', 'CAN0': '4,5', 'CAN3': '-5,5',
+                       'GTOS': '6,5', 'CAN2': '7,5', 'GTIA': '8,5', 'AVEN': '9,5'},
+                      {'TICK': None, 'AMPL': None, 'CANT': None},
+                  ]},
+                 {'DETA': 'summary B', 'CANT': '10', 'PCIO': '11', 'IMPO': '12',
+                  'Detalle': [{'TICK': 'BBB', 'AMPL': 'synthetic B'}]},
+             ]},
+            {'Moneda': 'USD', 'Subtotal': 'synthetic subtotal', 'Especies': [
+                {'DETA': 'summary C', 'Detalle': [{'TICK': 'CCC'}]},
+            ]},
+        ],
+        'TotalPosicion': '13,5',
+    }}
+
+
+def test_resumido_contract_mapping_ordering_and_request():
+    from SHDA.portfolio import SummaryPortfolioFrames
+
+    client, session = client_for(resumido_payload())
+    result = client.get_portfolio.resumido(' synthetic ')
+    assert isinstance(result, SummaryPortfolioFrames)
+    assert list(result.positions.columns) == RESUMIDO_POSITION_COLUMNS
+    assert [str(dtype) for dtype in result.positions.dtypes] == [
+        'string', 'string', 'string', 'string', 'Float64', 'Float64', 'Float64',
+        'Float64', 'Float64', 'Float64', 'Float64', 'Float64', 'Float64']
+    assert list(result.currency_groups.columns) == RESUMIDO_GROUP_COLUMNS
+    assert [str(dtype) for dtype in result.currency_groups.dtypes] == [
+        'string', 'string', 'string', 'Float64', 'Float64', 'Float64', 'Float64', 'Float64']
+    assert result.positions[['currency', 'summary_label', 'symbol']].values.tolist() == [
+        ['ARS', 'summary A', 'AAA'], ['ARS', 'summary A', pd.NA],
+        ['ARS', 'summary B', 'BBB'], ['USD', 'summary C', 'CCC']]
+    assert result.positions.iloc[0].tolist() == [
+        'ARS', 'summary A', 'AAA', 'synthetic A', 1234.5, 2.5, 3.5, 4.5,
+        -5.5, 6.5, 7.5, 8.5, 9.5]
+    groups = result.currency_groups
+    assert groups[['level', 'currency', 'summary_label']].values.tolist() == [
+        ['portfolio', pd.NA, pd.NA], ['currency', 'ARS', pd.NA],
+        ['species_summary', 'ARS', 'summary A'],
+        ['species_summary', 'ARS', 'summary B'], ['currency', 'USD', pd.NA],
+        ['species_summary', 'USD', 'summary C']]
+    assert groups.iloc[0]['amount'] == 13.5
+    assert groups.iloc[0][['quantity', 'price', 'result', 'daily_result']].isna().all()
+    assert groups.iloc[1][['amount', 'result', 'daily_result']].tolist() == [16.5, 14.5, -15.5]
+    assert groups.iloc[2][['quantity', 'price', 'amount']].tolist() == [1.0, 2.0, 3.0]
+    assert groups.iloc[2][['result', 'daily_result']].isna().all()
+    assert len(result.positions) == 4 and len(groups) == 6
+    with pytest.raises(FrozenInstanceError):
+        result.positions = pd.DataFrame()
+    url, kwargs = session.posts[0]
+    assert url == 'https://offline.test/Consultas/GetConsulta'
+    assert kwargs['json'] == {'comitente': ' synthetic ', 'consolida': '0', 'proceso': '38',
+                              'fechaDesde': None, 'fechaHasta': None, 'tipo': None,
+                              'especie': None, 'comitenteMana': None}
+
+
+def test_resumido_empty_nulls_and_optional_children():
+    client, _ = client_for({'Success': True, 'Result': {'Activos': []}})
+    result = client.get_portfolio.resumido('synthetic')
+    assert result.positions.empty
+    assert list(result.positions.columns) == RESUMIDO_POSITION_COLUMNS
+    assert list(result.currency_groups.columns) == RESUMIDO_GROUP_COLUMNS
+    assert len(result.currency_groups) == 1
+    assert pd.isna(result.currency_groups.iloc[0]['amount'])
+    client, _ = client_for({'Success': True, 'Result': {'Activos': [
+        {'Moneda': None}, {'Moneda': 'ARS', 'Especies': None},
+        {'Moneda': 'USD', 'Especies': [{'DETA': None, 'Detalle': None}]},
+    ], 'TotalPosicion': None}})
+    result = client.get_portfolio.resumido('synthetic')
+    assert result.positions.empty
+    assert result.currency_groups['level'].tolist() == [
+        'portfolio', 'currency', 'currency', 'currency', 'species_summary']
+    assert result.currency_groups.iloc[0]['amount'] is pd.NA
+
+
+@pytest.mark.parametrize('bad', [
+    None, [], {}, {'Success': False}, {'Success': 1, 'Result': {}},
+    {'Success': True, 'Result': None}, {'Success': True, 'Result': {}},
+    {'Success': True, 'Result': {'Activos': None}},
+    {'Success': True, 'Result': {'Activos': {}}},
+    {'Success': True, 'Result': {'Activos': [None]}},
+    {'Success': True, 'Result': {'Activos': [{'Especies': {}}]}},
+    {'Success': True, 'Result': {'Activos': [{'Especies': [None]}]}},
+    {'Success': True, 'Result': {'Activos': [{'Especies': [{'Detalle': {}}]}]}},
+    {'Success': True, 'Result': {'Activos': [{'Especies': [{'Detalle': [None]}]}]}},
+    ValueError('unsafe synthetic JSON detail'),
+])
+def test_resumido_invalid_shapes_are_safe(bad):
+    client, _ = client_for(bad)
+    with pytest.raises(ValueError, match='^Invalid online portfolio response$'):
+        client.get_portfolio.resumido('synthetic')
+
+
+@pytest.mark.parametrize('value', [None, '', '  ', '\t'])
+def test_resumido_invalid_comitente_does_not_post(value):
+    client, session = client_for(resumido_payload())
+    with pytest.raises(ValueError, match='comitente'):
+        client.get_portfolio.resumido(value)
+    assert session.posts == []
+
+
+def test_resumido_http_error_is_status_only():
+    client, _ = client_for(resumido_payload(), status=503)
+    with pytest.raises(ValueError, match='^Error al realizar la solicitud: 503$'):
+        client.get_portfolio.resumido('synthetic')
 
 
 def test_account_preserves_request_and_output_with_warning():

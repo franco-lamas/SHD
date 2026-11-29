@@ -1,1 +1,1 @@
-from .portfolio import OnlinePortfolioFrames, Portfolio
+from .portfolio import OnlinePortfolioFrames, Portfolio, SummaryPortfolioFrames
