@@ -46,7 +46,7 @@ setup(
     url='https://github.com/franco-lamas/SHDA',
     author='Franco Lamas, Marcelo Colom, St1tch',
     author_email='francomlamas@gmail.com',
-    license='GPL V3',
+    license='Apache-2.0',
     classifiers=[
         'License :: OSI Approved :: Apache Software License',
         'Development Status :: 3 - Alpha',
