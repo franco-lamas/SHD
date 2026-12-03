@@ -140,7 +140,7 @@ Home Broker una marca registrada de Estudio Gallo S.R.L.
 Agradecemos a Diego Degese por crear y compartir [pyhomebroker](https://github.com/crapher/pyhomebroker)
 
 ## To-do List
-- Corregir nombres de columnas de Tenencias.
+- Revisar el parser de tenencias Online para incluir los activos que llegan directamente en `Activos[]` sin `Subtotal` (por ejemplo, efectivo); agregar fixture y prueba sintéticos.
 
 
 
