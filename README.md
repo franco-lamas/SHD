@@ -127,9 +127,11 @@ por TM; no se asume equivalencia con Online ni con datos públicos de BYMA.
 |Veta Capital S.A.|284|
 # Instalacion
 
-Instalación vía pip.
+Requiere Python 3.9 a 3.12. Instalación vía pip (las dependencias runtime se instalan automáticamente):
 
     pip install SHDA --upgrade --no-cache-dir
+
+`requirements.txt` contiene las versiones fijadas para el entorno de desarrollo; no es necesario instalarlo para usar el paquete.
     
  
  ## Atribuciones y marcas
