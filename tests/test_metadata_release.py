@@ -18,8 +18,8 @@ def test_veta_host_has_expected_host_only_value():
 def test_version_and_changelog_document_release():
     changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
 
-    assert __version__ == '0.0.4'
-    assert 'v0.0.4' in changelog
+    assert __version__ == '0.1-rc1'
+    assert 'v0.1-rc1' in changelog
     assert 'depth' in changelog.lower()
     assert '48hs' in changelog
 

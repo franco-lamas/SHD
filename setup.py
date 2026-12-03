@@ -46,7 +46,7 @@ setup(
     url='https://github.com/franco-lamas/SHDA',
     author='Franco Lamas, Marcelo Colom, St1tch',
     author_email='francomlamas@gmail.com',
-    license='GPL V3',
+    license='Apache-2.0',
     classifiers=[
         'License :: OSI Approved :: Apache Software License',
         'Development Status :: 3 - Alpha',
@@ -59,11 +59,17 @@ setup(
         'Topic :: Software Development :: Libraries :: Python Modules',
 
         'Programming Language :: Python :: 3',
-        'Programming Language :: Python :: 3.8',
         'Programming Language :: Python :: 3.9',
         'Programming Language :: Python :: 3.10',
         'Programming Language :: Python :: 3.11',
         'Programming Language :: Python :: 3.12',
+    ],
+    python_requires='>=3.9,<3.13',
+    install_requires=[
+        'numpy>=2.0.1',
+        'pandas>=2.2.2',
+        'pyquery>=2.0.0',
+        'requests>=2.32.3',
     ],
     platforms=['any'],
     keywords='pandas, BYMA, online, downloader, finance',
