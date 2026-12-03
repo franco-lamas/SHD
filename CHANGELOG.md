@@ -2,7 +2,9 @@
 
 ## Changelog
 
-### Unreleased
+### v0.1-rc1
+- Add authenticated Online and Resumido portfolio read APIs with structured pandas results.
+- Deprecate `account()`; it will receive no further updates and be removed in a future version.
 - Align package license metadata with the repository's Apache License 2.0.
 
 ### v0.0.4
